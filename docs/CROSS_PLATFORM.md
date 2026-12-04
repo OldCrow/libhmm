@@ -7,7 +7,12 @@ All four platforms are verified by CI on every push.
 
 - **C++20** compiler: GCC 12+, Clang 14+, Apple Clang 14+ (Xcode 14, macOS 13+), MSVC 2022 (17.x) or later
 - **CMake 3.25+**
-- **Zero external dependencies** at runtime — GTest is fetched automatically via FetchContent
+- **Zero external dependencies** at runtime — GTest is fetched automatically via FetchContent (no vcpkg on Windows)
+
+Per-platform prerequisites:
+- **macOS:** Xcode Command Line Tools (`xcode-select --install`) provide AppleClang; full Xcode is not required for the library build. macOS 13 (Ventura) is the minimum in v4; for macOS 12 and earlier use v3.8.0 or fork (see MIGRATION.md).
+- **Linux:** GCC >= 12 (`apt install g++-12`) or Clang >= 14 (`apt install clang-14`); CMake >= 3.25 (`apt install cmake` or cmake.org).
+- **Windows:** toolchain floor, install routes, and per-version install paths: [WINDOWS-TOOLCHAIN.md §1](https://github.com/OldCrow/standards/blob/main/WINDOWS-TOOLCHAIN.md#1-one-time-setup).
 
 ## Platforms
 
@@ -24,6 +29,13 @@ ctest --test-dir build -C Release --parallel 4
 
 Notes:
 - Do NOT call `vcvars64.bat` before cmake; the VS generator handles it
+- Before pushing C++ changes from a Windows/MSVC machine, sweep every changed
+  TU with the local mingw `g++ -std=c++20 -fsyntax-only -I include
+  -I build/include -I build/_deps/googletest-src/googletest/include -I src`.
+  MSVC and AppleClang provide transitive standard-library includes that
+  libstdc++ does not (v4.4.1: `<cstring>` for `std::memcpy` compiled clean on
+  MSVC and macOS and failed all four Linux CI legs); the sweep catches the
+  class in about a minute, before a CI round-trip.
 - SIMD: `check_cxx_source_runs` selects `/arch:AVX512`, `/arch:AVX2`, or `/arch:AVX` by running a test binary to verify CPU support — prevents ILLEGAL INSTRUCTION crashes on cloud VMs that accept the flag but can't execute it
 
 ### macOS (AppleClang)
@@ -76,6 +88,9 @@ When cmake runs, the SIMD configuration is reported:
 -- SIMD optimization: -march=native
 ```
 
+After the first build on a new machine, verify the detected SIMD tier with
+`./build/tools/simd_inspection` (needs `LIBHMM_BUILD_TOOLS=ON`).
+
 ## Build Options
 
 ```bash
@@ -84,9 +99,49 @@ cmake -DLIBHMM_BUILD_TESTS=OFF ..       # Skip tests
 cmake -DLIBHMM_BUILD_TOOLS=OFF ..       # Skip tools
 ```
 
+`LIBHMM_BUILD_EXAMPLES`, `LIBHMM_BUILD_TESTS`, and `LIBHMM_BUILD_TOOLS` default
+to `${PROJECT_IS_TOP_LEVEL}` (`ON` at top level). Others:
+
+| Option | Default | Effect |
+|---|---|---|
+| `LIBHMM_BUILD_BENCHMARKS` | `OFF` | Build benchmarks |
+| `LIBHMM_ENABLE_CLANG_TIDY` | `OFF` | Runs clang-tidy in the normal build via the `CXX_CLANG_TIDY` target property; enable locally with `cmake --preset release -DLIBHMM_ENABLE_CLANG_TIDY=ON`. The CI `clang-tidy` job does not use it |
+| `LIBHMM_WERROR` | `OFF` | `-Werror`/`/WX` |
+| `LIBHMM_PORTABLE` | `OFF` | Swaps `-march=native` for a portable baseline ISA on `LIBHMM_SIMD_SOURCES`; for distributable wheels, leave `OFF` for local builds |
+
+The unprefixed names (`BUILD_EXAMPLES`, `BUILD_TESTS`, `BUILD_TOOLS`,
+`BUILD_BENCHMARKS`, `ENABLE_CLANG_TIDY`) were retired in v4.3.0 and are no
+longer honoured; the v4.2.x mapping shim is gone. Passing one while libhmm is
+the top-level project warns that it is ignored. As a subproject libhmm does
+not react to them, since an unprefixed `BUILD_TESTS` belongs to the
+superproject and that collision is what the rename ended.
+`ENABLE_STATIC_ANALYSIS`/`ENABLE_CPPCHECK` were deleted outright (never
+consumed).
+
 Both `hmm` (shared) and `hmm_static` (static) always build from one OBJECT
 target — there is no `BUILD_SHARED_LIBS` toggle to suppress the shared
 library.
+
+## Tests
+
+```bash
+# Run all tests (mirrors CI)
+ctest --test-dir build -C Release --output-on-failure
+
+# Parallel correctness suite; excludes known_broken and benchmark labels
+cmake --build build --target check
+
+# One test executable, or a GTest filter within a binary
+cmake --build build --target test_gaussian_distribution
+./build/tests/test_gaussian_distribution
+./build/tests/test_distributions --gtest_filter="*Discrete*"
+
+# Serial run (timing-sensitive tests)
+cmake --build build --target check_timing
+```
+
+The `known_broken` label marks pre-existing failures and `benchmark` marks
+on-demand-only tests; CI excludes both with `-LE "known_broken|benchmark"`.
 
 ## Library Output
 
@@ -101,8 +156,27 @@ OBJECT library and link into both targets — no double compilation overhead.
 
 ## CI Matrix
 
-See `.github/workflows/ci.yml`. Five build jobs (Linux/GCC, Linux/Clang, macOS/AppleClang,
-macOS x86_64 cross-build under Rosetta, Windows/MSVC) plus a lint job (clang-format + cppcheck). All 47 tests pass on every platform.
+See `.github/workflows/ci.yml`. CI runs on pushes to `main`, PRs targeting
+`main`, `workflow_dispatch`, and a weekly cron; a push to a `dev/*` branch does
+not run CI (open the PR to get the matrix).
+
+Five build-matrix jobs: Linux/GCC, Linux/Clang, macOS/AppleClang, macOS x86_64
+cross-build (`CMAKE_OSX_ARCHITECTURES=x86_64` on the Apple Silicon runner, suite
+run under Rosetta; guards that CMake selects SIMD by target architecture, which
+pylibhmm's wheel build depends on), and Windows/MSVC (`windows-latest`, whichever
+VS the runner image ships). Additional ubuntu jobs: ThreadSanitizer,
+AddressSanitizer, pre-commit, cppcheck, and clang-tidy (ten legs in total). Tests
+run with `-LE "known_broken|benchmark"`.
+
+The `clang-tidy` job runs `run-clang-tidy` against `compile_commands.json` as a
+single analysis pass and is advisory (`continue-on-error: true`). Six checks are
+disabled in `.clang-tidy` (see that file for the rationale). Current counts and
+promotion to blocking: PLAN.md.
+
+Local lint commands (the pre-commit hooks and the cppcheck suppressions live in
+`.pre-commit-config.yaml` and the `lint` job of `ci.yml`): enable the hooks with
+`python -m pre_commit install`; format with `clang-format --style=file -i <file>`
+and `gersemi -i CMakeLists.txt` (settings in `.gersemirc`).
 
 ## CMake Standard
 
@@ -121,7 +195,9 @@ standard, current as of Phase 3A (target-first + option rename):
   (namespace `libhmm::`), kebab `libhmm-config.cmake`, `SameMajorVersion`.
 - Presets (`CMakePresets.json`, schema 6, min CMake 3.25): `release` →
   `build/`, `debug` → `build-debug/`, `rel-with-debug` →
-  `build-relwithdebinfo/`. No project-specific extras.
+  `build-relwithdebinfo/`. No project-specific extras. `rel-with-debug` uses
+  Release's optimization flags and adds only debug symbols, so its performance
+  numbers equal Release's; use it when a profiler needs symbols.
 - **A configure-time fact that a PUBLIC header branches on goes in the
   generated `libhmm/config.h`, never in `target_compile_definitions`.** House
   rule from [CMake House Style](https://github.com/OldCrow/standards/blob/main/CMAKE-HOUSE-STYLE.md).

@@ -3,7 +3,7 @@
 Reference detail for libhmm's header layering, v4 template design, SIMD
 dispatch strategy, distribution fit-quality tiers, model selection, and I/O
 formats. AGENTS.md carries the guardrails (batch-API exception contract, FP
-contraction, threading); this doc carries the orientation and reasoning
+contraction and reproducibility, threading); this doc carries the orientation and reasoning
 behind them.
 
 ![libhmm header layering](architecture-layers.svg)
@@ -59,11 +59,13 @@ There are two tiers of SIMD implementation:
     - **Uniform**: the entire batch evaluates to a single constant (log(1/(b−a))) inside bounds or −∞ outside. Already ~2 instructions per element; SIMD buys nothing.
   MV distributions (`DiagonalGaussian`, `FullCovGaussian`, `IndependentComponents`) call `getLogProbability(row_view(obs, t))` per timestep rather than a batch interface and are not in `LIBHMM_SIMD_SOURCES`.
 
+`getBatchLogProbabilities(std::span<const double> obs, std::span<double> out)` is the SIMD interface: calculators call it once per state per `compute()` and consume a flat row-major buffer of log-emission values. Since v4.4.1 (#86) the precondition `out.size() >= obs.size()` is enforced: every concrete override and the CRTP fallback call `checkBatchSpans()` and throw `std::invalid_argument` on a short out span. The `DoubleVecOps` raw-pointer layer below it remains unchecked by design.
+
 `detail/simd_math_helpers.h` is the single source of truth for vectorized log/exp/cos/sin/log1p helpers shared by the per-ISA distribution kernels and `TranscendentalKernels`. log/exp are SLEEF-derived (< 1 ULP). cos/sin are the clean-room quadrant-reduction kernel (#74, constants from `scripts/gen_trig_cleanroom_table.py`): faithfully rounded (max 1 ULP, mean ~0.03) for |x| ≤ 2²³, per-lane scalar libm fixup beyond, gated per tier against checked-in mpmath references in `tests/performance/test_trig_ulp_gates.cpp`. Tiny `log1p` inputs use a polynomial path for accuracy; general inputs reuse the shared vector log helper. The `log1p_batch` table entry is add-then-log with no small-|x| path — that is its documented contract (`simd_double_ops.h`; #77 closed 2026-08-19 with no in-library consumer found), and `log1p_inplace` is the entry that carries the polynomial path.
 
-For the batch-API exception contract, the FP-contraction analysis, and the
+For the batch-API exception contract, the FP-contraction rule, and the
 threading/parallelism contract, see the `## Architecture` section in
-AGENTS.md — those are guardrails, kept there verbatim.
+AGENTS.md — those are guardrails, kept there.
 
 ### Distribution fit quality
 
@@ -99,6 +101,8 @@ sequence it stops being safe — deliberately stays in AGENTS.md, because it
 has to fire at the moment someone introduces one.
 
 **FP contraction, and what libhmm does not promise** (issue #70). The build sets no `-ffp-contract` flag, so every TU takes its compiler's default — GCC `fast`, AppleClang `on`, MSVC/clang-cl `precise` (off). That is safe: the trig kernels (#74) carry compensated/EFT-style sequences — the (r, rlo) reduction recovers each subtraction's rounding error, and the cos core keeps 1 − u/2 as an exact head+tail pair — but every product feeding them is exact by construction (n·p_k under the 30-bit split; u·0.5 is power-of-two scaling), so fusing an exact product changes nothing and no proof depends on an intermediate rounding. Elsewhere there is no Kahan/Neumaier, no TwoSum/Fast2Sum, no `fma(a,b,-a*b)` residual trick to protect: `logSumExp` is the plain `max + log1p(exp(Δ))` form and the FB/BW reductions are plain accumulations. The `ln2_hi`/`ln2_lo` Cody-Waite splits in `log_pd`/`exp_pd` look like the hazard but are not — they compensate a *constant's* representation error, not an *operation's* rounding. Every deliberate fusion in these kernels is already an explicit `_mm*_fmadd_pd`/`fnmadd` intrinsic: fusion requested, never inferred.
+
+**No bit-reproducibility claim.** libhmm claims none for likelihoods or trained parameters across compilers, platforms, or machines, and cannot: the tier dispatch itself prevents it. `TranscendentalKernels::sum_exp_sum2_minus_max` and its siblings accumulate into 8-, 4-, or 2-wide partial sums depending on which tier CPUID selects, so the summation tree and its rounding change with the CPU the binary runs on, at fixed compiler and fixed flags. `-ffp-contract=off` would therefore buy nothing here (unlike corvus, which needs it for its double-double primitives) while costing FMA in accumulations where fusion is accuracy-positive.
 
 ### Threading: how the current model was reached
 
