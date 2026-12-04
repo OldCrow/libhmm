@@ -210,6 +210,12 @@ Five parallel build-matrix jobs: Linux/GCC, Linux/Clang, macOS/AppleClang, macOS
 
 `LIBHMM_ENABLE_CLANG_TIDY` (CMake option, `OFF` by default) wires clang-tidy into the normal build via the `CXX_CLANG_TIDY` target property; enable locally with `cmake --preset release -DLIBHMM_ENABLE_CLANG_TIDY=ON` when needed. The dedicated CI `clang-tidy` job instead runs `run-clang-tidy` against `compile_commands.json` as a single fast analysis pass and is **advisory (non-blocking)**: `continue-on-error: true`. Six checks are disabled in `.clang-tidy` (see that file for the full rationale), covering the pragma-once convention, intentional SIMD intrinsics/pointer arithmetic in perf-critical hot paths, the v4 template+virtual pattern, and a false-positive move-ctor idiom. `run-clang-tidy` re-reports every header diagnostic once per including TU, so a single flagged line in a widely-included header can appear 20+ times — count unique `file:line:col + check` tuples before drawing conclusions from this job. Current counts and promoting this job to blocking are tracked in PLAN.md.
 
+No check is required on `main`, so GitHub auto-merge would merge at once:
+read the PR's CI run, then merge by hand. A PR that carries a commit listed
+in `.git-blame-ignore-revs` needs `gh pr merge --merge`; squash and rebase
+rewrite its SHA. Documentation-only pushes to `main` start no CI run
+(`paths-ignore`).
+
 ## Reading map — load on demand, not preemptively
 - Orienting on layering, v4 templates, SIMD dispatch tiers, fit quality,
   model selection, or I/O formats → `docs/ARCHITECTURE.md`. Its band
