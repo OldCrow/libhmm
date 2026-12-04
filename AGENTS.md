@@ -91,10 +91,10 @@ A push to a `dev/*` branch does NOT run CI; open the PR to get the matrix. Job l
 
 The `clang-tidy` CI job is **advisory (non-blocking)**. `run-clang-tidy` re-reports every header diagnostic once per including TU, so a single flagged line in a widely-included header can appear 20+ times — count unique `file:line:col + check` tuples before drawing conclusions from it. Current counts and promoting it to blocking are tracked in PLAN.md.
 
-No check is required on `main`, so GitHub auto-merge would merge at once:
-read the PR's CI run, then merge by hand. A PR that carries a commit listed
-in `.git-blame-ignore-revs` needs `gh pr merge --merge`; squash and rebase
-rewrite its SHA. Documentation-only pushes to `main` start no CI run
+`main` requires verified signatures and no status check: read the PR's CI
+run, then merge by hand (auto-merge and rebase-merge are disabled). A PR
+that carries a commit listed in `.git-blame-ignore-revs` needs
+`gh pr merge --merge`; a squash rewrites its SHA. Documentation-only pushes to `main` start no CI run
 (`paths-ignore`).
 
 ## Reading map — load on demand, not preemptively
