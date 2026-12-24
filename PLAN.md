@@ -137,6 +137,28 @@ version. Milestone NUMBERS did not change, only titles — #1 is now v4.4.0.
   or API change; a one-value call through a span no longer waits on the
   call before it (large on Zen 4 under Windows, a few percent
   elsewhere). Source: corvus `PLAN.md` and its release notes.
+  **[2026-12-24] The release is now corvus v1.3.0** (signed tag on corvus
+  `76dfd0d`). libstats v3.0.0 pins v1.3.0 [user, 2026-12-21], so by the rule
+  above the spike (#106) tests v1.3.0. No result or bound moves from v1.2.1.
+  What it changes for the spike:
+
+  - **Scalar calls exist for all 27 functions.** #106 says corvus has no
+    scalar form; that is out of date. The cold sites in Layer C can call
+    `corvus::digamma(x)` directly, with no span of one. The bits and the cost
+    are the same. NegativeBinomial's per-element `lgamma` still belongs in a
+    batch.
+  - **Write `corvus::erf(x)` in full,** and name the form when passing a
+    function: every name now has an array form and a single-value form.
+  - **Compiler floors rise.** corvus stops at configure below AppleClang 15,
+    GCC 13, Clang 17 or MSVC 19.38. libhmm accepts AppleClang 14, GCC 12,
+    Clang 14 and MSVC 19.30, so a go means raising libhmm's floors, or losing
+    those compilers when corvus is on. Add it to the go/no-go.
+  - **Flush-to-zero no longer changes corvus's results** on x86, or on AArch64
+    with GCC or Clang. libhmm's own kernels are not covered.
+
+  Source: corvus's release notes and `PLAN.md`; nothing here is measured in
+  libhmm.
+
   #106's runbook pin (FetchContent `v1.0.0`) is the paper-half sizing,
   not the release under test. Fleet record: standards
   `records/CORVUS-ADOPTION-WORKPLAN.md`.
@@ -740,15 +762,14 @@ IndependentComponents has no sumW-guard test (noted on #124).
   (`CIBW_ARCHS_MACOS="x86_64 arm64"`).
   Left open by #149: Windows ARM64 under MSVC (#150). The pre-commit CI job pin to Python 3.14
   is gone: cmake-format was replaced by gersemi, job runs on 3.12.
-- **corvus v1.2.0 released 2026-11-02 — the spike's release [OPEN].**
-  Signed tag `v1.2.0` on corvus `691db43`; release notes on corvus's
+- **corvus v1.3.0 released 2026-12-24 — the spike's release [OPEN].**
+  Signed tag `v1.3.0` on corvus `76dfd0d`; release notes on corvus's
   GitHub release. It is the release the adoption spike (#106) judges its
   go/no-go on (Decided, 2026-10-20) and the one libstats adopts. Next
-  libhmm session on the spike: pin `v1.2.0` instead of #106's sizing pin
-  `v1.0.0` (standards workplan task 7). Since corvus v1.1.0 the incomplete
-  gamma/beta family has scalar overloads, so taking `&corvus::gamma_p`
-  needs the signature named. A go closes #99 and the kTrigDMax half of
-  #101 against corvus #32.
+  libhmm session on the spike: pin `v1.3.0` instead of #106's sizing pin
+  `v1.0.0` (standards workplan task 7). Every corvus function has a
+  scalar overload, so taking `&corvus::gamma_p` needs the signature named. A
+  go closes #99 and the kTrigDMax half of #101 against corvus #32.
 - ~~v4.4.1 — Correctness patch~~ **SHIPPED 2026-08-26** (see Milestone
   Record). pylibhmm followed through 2026-08-27: pin bump CI green and
   pylibhmm 0.11.1 released on the v4.4.1 pin (CI, wheels, lint all green).
