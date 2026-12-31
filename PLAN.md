@@ -52,8 +52,11 @@
 - **CI and tooling [2026-11-11]** (rules and incidents: CI House Style §1,
   §6, §8).
   - Runner labels all float on `*-latest`.
-  - The canary runs weekly (Monday 03:15 UTC); a `canary-report` job opens
+  - The canary runs weekly (Saturday 03:15 UTC); a `canary-report` job opens
     a "Canary failed" issue, or comments on the open one (#148).
+    Saturday because macOS runners are least contended then; GitHub starts
+    scheduled runs hours late.
+  - A change to lint-tool pins only skips the build matrix (`changes` job).
   - The `precommit` job runs every hook on all files, not on changed
     files, on Python 3.12 (#151). Checking changed files only is how the
     cmake-format crash on Python 3.15 stayed hidden until #149 touched
