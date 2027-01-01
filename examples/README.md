@@ -34,11 +34,11 @@ The MV regime example also includes an independent Python reference comparison:
 
 ```bash
 # One-time setup
-python3 -m venv /tmp/libhmm_hmmlearn_venv
-/tmp/libhmm_hmmlearn_venv/bin/pip install hmmlearn
+python3 -m venv .venv
+.venv/bin/pip install hmmlearn
 
 # Run reference (after prepare_mv_regime_data.R)
-/tmp/libhmm_hmmlearn_venv/bin/python3 scripts/verify_mv_regime.py
+.venv/bin/python3 scripts/verify_mv_regime.py
 ```
 
 ---

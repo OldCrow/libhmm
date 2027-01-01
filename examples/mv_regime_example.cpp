@@ -615,8 +615,7 @@ int main(int argc, char *argv[]) {
 
     if (using_real) {
         std::cout << "\nCompare against hmmlearn reference (20 random restarts):\n";
-        std::cout << "  /tmp/libhmm_hmmlearn_venv/bin/python3 scripts/verify_mv_regime.py "
-                  << data_dir << "\n";
+        std::cout << "  .venv/bin/python3 scripts/verify_mv_regime.py " << data_dir << "\n";
         std::cout << "Model B (full) LLs should agree to < 0.1 nat; Model A (diag)\n";
         std::cout << "may differ by a few nats since hmmlearn uses random restarts.\n";
     }
