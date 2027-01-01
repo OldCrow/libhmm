@@ -16,7 +16,7 @@
 #   ./build/examples/mv_regime_example [output_dir]
 #
 # Compare against the Python reference:
-#   /tmp/libhmm_hmmlearn_venv/bin/python3 scripts/verify_mv_regime.py [output_dir]
+#   .venv/bin/python3 scripts/verify_mv_regime.py [output_dir]
 #   (see scripts/verify_mv_regime.py for hmmlearn install instructions)
 #
 # Requirements:
@@ -82,4 +82,4 @@ write.csv(data.frame(
 cat("Written:", out_path, "\n")
 cat("\nNext steps:\n")
 cat("  ./build/examples/mv_regime_example", out_dir, "\n")
-cat("  /tmp/libhmm_hmmlearn_venv/bin/python3 scripts/verify_mv_regime.py", out_dir, "\n")
+cat("  .venv/bin/python3 scripts/verify_mv_regime.py", out_dir, "\n")

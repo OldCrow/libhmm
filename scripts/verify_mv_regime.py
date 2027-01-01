@@ -7,14 +7,14 @@ log-returns and prints log-likelihoods and recovered state parameters for direct
 comparison against libhmm's mv_regime_example output.
 
 Usage:
-    /tmp/libhmm_hmmlearn_venv/bin/python3 scripts/verify_mv_regime.py [data_dir]
+    .venv/bin/python3 scripts/verify_mv_regime.py [data_dir]
 
   data_dir  Directory containing spy_qqq_monthly.csv (default: /tmp).
             Produce this file with: Rscript scripts/prepare_mv_regime_data.R
 
 Setup (one-time):
-    python3 -m venv /tmp/libhmm_hmmlearn_venv
-    /tmp/libhmm_hmmlearn_venv/bin/pip install hmmlearn
+    python3 -m venv .venv
+    .venv/bin/pip install hmmlearn
 
 Reference:
     Weiss, R., Seifert, Q., Adam, T., Cetinkaya, H., Oelschläger, L., & Zucchini, W.
@@ -34,10 +34,10 @@ try:
     from hmmlearn import hmm
 except ImportError:
     print("hmmlearn not found. Install with:")
-    print("  python3 -m venv /tmp/libhmm_hmmlearn_venv")
-    print("  /tmp/libhmm_hmmlearn_venv/bin/pip install hmmlearn")
+    print("  python3 -m venv .venv")
+    print("  .venv/bin/pip install hmmlearn")
     print("Then run with:")
-    print("  /tmp/libhmm_hmmlearn_venv/bin/python3 scripts/verify_mv_regime.py")
+    print("  .venv/bin/python3 scripts/verify_mv_regime.py")
     sys.exit(1)
 
 # ---------------------------------------------------------------------------

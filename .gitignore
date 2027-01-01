@@ -126,5 +126,6 @@ apache-ant-*/
 .cache/
 *.synctex.gz
 
-# Python venv for generator scripts (scripts/gen_*.py)
+# Python: venv for scripts/*.py, bytecode
 .venv/
+__pycache__/
