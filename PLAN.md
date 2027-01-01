@@ -450,13 +450,14 @@ Bessel ratio is — the defect is the formulation).
   insufficient open-source/research uptake of libhmm (newer scope
   requirement), with an explicit invitation to resubmit once the library
   is in use in open-source or research projects. PR #20 closed without
-  merging; `joss-paper` retained as a long-lived paper branch (JOSS
-  accepts submission from a named branch). Published arXiv paper:
-  arXiv:2605.29208 (v2, 2026-06-13), source tagged `arxiv-v2` on
-  `joss-paper`. Resubmission checklist when uptake exists: merge `main`
-  into `joss-paper`, refresh benchmarks/figures/version references,
-  gather citation/usage evidence (CITATION.cff on `main` supports this),
-  open new PR + JOSS submission.
+  merging. The `joss-paper` branch was replaced by the tag
+  `archive/joss-paper` (ff58330) on 2026-11-11. Published arXiv paper:
+  arXiv:2605.29208 (v2, 2026-06-13), source tagged `arxiv-v2` at the same
+  commit. Resubmission checklist when uptake exists: recreate the branch
+  (`git switch -c joss-paper archive/joss-paper`; JOSS accepts submission
+  from a named branch), merge `main` into it, refresh benchmarks, figures
+  and version references, gather citation/usage evidence (CITATION.cff on
+  `main` supports this), open new PR + JOSS submission.
 - AGENTS.md context trim, complete.
   Raised by the 2026-09-07 fleet-wide AGENTS.md audit (durable vs
   on-demand context). AGENTS.md is imported eagerly by CLAUDE.md, so all
@@ -662,8 +663,8 @@ fixups.
 
 Confirmed 2026-08-22: `origin/dev/v4.4.0` is fully merged
 (`origin/main..origin/dev/v4.4.0` is empty; v4.4.0 released at 831997c)
-and is being deleted 2026-08-22. `joss-paper` is intentionally retained
-(see Known Gaps).
+and is being deleted 2026-08-22. `joss-paper` was retained then
+and archived as a tag on 2026-11-11 (see Known Gaps).
 
 ## Build-Stack Standardization (2026-07-23) [DERIVED]
 Cross-repo effort tracked in the fleet standards repo:
